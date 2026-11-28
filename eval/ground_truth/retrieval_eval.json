@@ -1,0 +1,235 @@
+[
+ {
+  "query": "What are the steps to pay an overdue bill?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Overdue Bill Payment"
+  ],
+  "relevant_chunks": [
+   "P08"
+  ]
+ },
+ {
+  "query": "When can a line suspension be lifted?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Line Suspension"
+  ],
+  "relevant_chunks": [
+   "P09"
+  ]
+ },
+ {
+  "query": "Can the suspension be lifted if my contract has ended?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Line Suspension"
+  ],
+  "relevant_chunks": [
+   "P09"
+  ]
+ },
+ {
+  "query": "What is the most data I can add to a line?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Data Refueling"
+  ],
+  "relevant_chunks": [
+   "P10"
+  ]
+ },
+ {
+  "query": "How do I change my plan?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Change Plan"
+  ],
+  "relevant_chunks": [
+   "P11"
+  ]
+ },
+ {
+  "query": "Does enabling roaming cost anything?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Data Roaming"
+  ],
+  "relevant_chunks": [
+   "P12"
+  ]
+ },
+ {
+  "query": "What information is needed to look up a customer by name?",
+  "relevant_sections": [
+   "Telecom Agent Policy > Customer Lookup"
+  ],
+  "relevant_chunks": [
+   "P07"
+  ]
+ },
+ {
+  "query": "When should the customer be transferred to a human agent?",
+  "relevant_sections": [
+   "Telecom Agent Policy"
+  ],
+  "relevant_chunks": [
+   "P00"
+  ]
+ },
+ {
+  "query": "My phone shows no signal, is airplane mode the problem?",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Common Service Issues and Their Causes",
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Troubleshooting Service Problems > Airplane Mode"
+  ],
+  "relevant_chunks": [
+   "T09",
+   "T07"
+  ]
+ },
+ {
+  "query": "My SIM card shows as missing",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Troubleshooting Service Problems > SIM Card Issues"
+  ],
+  "relevant_chunks": [
+   "T10"
+  ]
+ },
+ {
+  "query": "My SIM is locked with a PUK code",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Troubleshooting Service Problems > SIM Card Issues"
+  ],
+  "relevant_chunks": [
+   "T10"
+  ]
+ },
+ {
+  "query": "APN settings are incorrect and I lost service",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Troubleshooting Service Problems > Incorrect APN Settings"
+  ],
+  "relevant_chunks": [
+   "T11"
+  ]
+ },
+ {
+  "query": "My line is suspended and I have no service",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Cellular Service > Troubleshooting Service Problems > Line Suspension"
+  ],
+  "relevant_chunks": [
+   "T12"
+  ]
+ },
+ {
+  "query": "Mobile data is turned off",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > Mobile Data Disabled"
+  ],
+  "relevant_chunks": [
+   "T19"
+  ]
+ },
+ {
+  "query": "Data does not work while I am abroad",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > Addressing Data Roaming Problems"
+  ],
+  "relevant_chunks": [
+   "T20"
+  ]
+ },
+ {
+  "query": "Data saver is making my apps slow",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > Data Saver Mode"
+  ],
+  "relevant_chunks": [
+   "T21"
+  ]
+ },
+ {
+  "query": "My VPN makes the internet very slow",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > VPN Connection Issues"
+  ],
+  "relevant_chunks": [
+   "T22"
+  ]
+ },
+ {
+  "query": "I used all the data in my plan",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > Data Plan Limits Reached"
+  ],
+  "relevant_chunks": [
+   "T23"
+  ]
+ },
+ {
+  "query": "My phone is stuck on 3G and the internet is slow",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Troubleshooting Mobile Data Problems > Optimizing Network Mode Preferences"
+  ],
+  "relevant_chunks": [
+   "T24"
+  ]
+ },
+ {
+  "query": "How do I test my internet speed problem?",
+  "relevant_sections": [
+   "Understanding and Troubleshooting Your Phone's Mobile Data > Diagnosing Mobile Data Issues"
+  ],
+  "relevant_chunks": [
+   "T17"
+  ]
+ },
+ {
+  "query": "I cannot send picture messages",
+  "relevant_sections": [
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Common MMS Issues and Causes",
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Diagnosing MMS Issues",
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Ensuring Basic Connectivity for MMS",
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Verifying APN (MMSC URL) for MMS"
+  ],
+  "relevant_chunks": [
+   "T28",
+   "T30",
+   "T29",
+   "T32"
+  ]
+ },
+ {
+  "query": "Is 2G enough to send a video message?",
+  "relevant_sections": [
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Unsuitable Network Technology for MMS"
+  ],
+  "relevant_chunks": [
+   "T31"
+  ]
+ },
+ {
+  "query": "MMSC URL is not set",
+  "relevant_sections": [
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Verifying APN (MMSC URL) for MMS"
+  ],
+  "relevant_chunks": [
+   "T32"
+  ]
+ },
+ {
+  "query": "Could Wi-Fi calling stop MMS from working?",
+  "relevant_sections": [
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Investigating Wi-Fi Calling Interference with MMS"
+  ],
+  "relevant_chunks": [
+   "T33"
+  ]
+ },
+ {
+  "query": "Which permissions does the messaging app need?",
+  "relevant_sections": [
+   "Understanding and Troubleshooting MMS (Picture/Video Messaging) > Troubleshooting MMS Problems > Messaging App Lacks Necessary Permissions"
+  ],
+  "relevant_chunks": [
+   "T34"
+  ]
+ }
+]
