@@ -112,6 +112,16 @@ async def test_evaluator_rejects_duplicate_and_overpayment():
     assert res.verdict == "reject"
 
 
+@pytest.mark.parametrize("amount", ["0", "0.00", "-5.00"])
+async def test_evaluator_rejects_zero_and_negative_amounts(amount: str):
+    tools, _ = _tools([BILL])
+    action = {"type": "pay_bill", "bill_id": "B1", "amount": amount}
+    res = await roles.evaluator(
+        _req(proposed_action=action), Harness("e", roles.EVALUATOR_TOOLS, tools)
+    )
+    assert res.verdict == "reject"
+
+
 # --- graph: approval interrupt then payment -------------------------------------------------
 class FakeClient:
     def __init__(self, verdict: str = "approve") -> None:

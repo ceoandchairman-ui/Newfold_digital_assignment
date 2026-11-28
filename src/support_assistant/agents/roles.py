@@ -532,7 +532,7 @@ async def evaluator(
     if (
         bill is None
         or not is_payable(bill["status"])
-        or Decimal(amount) > Decimal(bill["amount_due"])
+        or not 0 < Decimal(amount) <= Decimal(bill["amount_due"])
     ):
         return _payment_verdict(h, "reject", "bill_mismatch", "Payment does not match the bill.")
 
