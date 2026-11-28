@@ -1,0 +1,128 @@
+{{- if .Values.edge.enabled }}
+# Restricted public access for demos: Caddy gets a free certificate for the Azure DNS name, lets
+# only the listed addresses through, and forwards them to the fat backend. It is NOT a web
+# application firewall. For open public access use Front Door + WAF (edge.tf) instead.
+# Ports 80 and 443 are reachable from anywhere (certificate validation needs that); the address
+# list is enforced by Caddy.
+{{- $ns := .Values.namespace }}
+{{- $label := required "edge.dnsLabel is required when edge.enabled" .Values.edge.dnsLabel }}
+{{- $region := required "edge.region is required when edge.enabled" .Values.edge.region }}
+{{- $host := printf "%s.%s.cloudapp.azure.com" $label $region }}
+{{- if not .Values.edge.allowedCidrs }}
+{{- fail "edge.allowedCidrs must list who may connect; an empty list is refused" }}
+{{- end }}
+{{- range .Values.edge.allowedCidrs }}
+{{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}/(2[4-9]|3[0-2])$" .) }}
+{{- fail "each edge.allowedCidrs entry must be an IPv4 range from /24 to /32" }}
+{{- end }}
+{{- end }}
+{{- $caddyfile := include "support.caddyfile" (dict "host" $host "cidrs" .Values.edge.allowedCidrs "acmeCa" .Values.edge.acmeCa) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: edge-caddy, namespace: {{ $ns }} }
+data:
+  Caddyfile: |
+{{ $caddyfile | indent 4 }}
+---
+# The customer login and chat page (web/), served by the gateway from the same address as the API.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: edge-web, namespace: {{ $ns }} }
+data:
+{{ (.Files.Glob "web/*").AsConfig | indent 2 }}
+---
+# Certificates must survive a restart: asking again every time would hit the issuer's limits.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: edge-caddy-data
+  namespace: {{ $ns }}
+  annotations: { "helm.sh/resource-policy": keep }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: managed-csi
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: edge, namespace: {{ $ns }} }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # the certificate disk attaches to one pod at a time
+  selector: { matchLabels: { app: edge } }
+  template:
+    metadata:
+      labels: { app: edge }
+      annotations: { checksum/config: {{ $caddyfile | sha256sum }} }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: caddy
+          image: {{ .Values.edge.image | quote }}
+          args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+          env:
+            - { name: XDG_DATA_HOME, value: /data }
+            - { name: XDG_CONFIG_HOME, value: /config }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: https, containerPort: 8443 }
+          readinessProbe: { tcpSocket: { port: 8080 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8080 }, initialDelaySeconds: 15 }
+          resources: {{ toJson .Values.edge.resources }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            # The official binary carries this file capability and will not start without it,
+            # although it only listens on high ports here.
+            capabilities: { drop: [ALL], add: [NET_BIND_SERVICE] }
+          volumeMounts:
+            - { name: conf, mountPath: /etc/caddy, readOnly: true }
+            - { name: web, mountPath: /srv, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /config }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: conf, configMap: { name: edge-caddy } }
+        - { name: web, configMap: { name: edge-web } }
+        - { name: data, persistentVolumeClaim: { claimName: edge-caddy-data } }
+        - { name: config, emptyDir: { sizeLimit: 10Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 50Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge
+  namespace: {{ $ns }}
+  annotations:
+    service.beta.kubernetes.io/azure-dns-label-name: {{ $label | quote }}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local   # keeps the visitor's real address; the allow list depends on it
+  selector: { app: edge }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+---
+# Default deny is on: let traffic reach the gateway, and the gateway reach only the backend.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-public-to-edge, namespace: {{ $ns }} }
+spec:
+  podSelector: { matchLabels: { app: edge } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080 }, { port: 8443 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-edge-to-fat-backend, namespace: {{ $ns }} }
+spec:
+  podSelector: { matchLabels: { app: fat-backend } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: edge } } }]
+      ports: [{ port: 8000 }]
+{{- end }}

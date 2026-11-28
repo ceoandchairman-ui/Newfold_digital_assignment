@@ -110,6 +110,20 @@ ingress:
   controllerNamespace: app-routing-system   # where the AKS app-routing ingress controller runs
   annotations: {}
 
+# Restricted public access for demos (templates/edge-caddy.yaml). Off unless the pipeline turns it
+# on from the EDGE_DNS_LABEL variable and the EDGE_ALLOWED_CIDRS secret (scripts/add_edge_values.py).
+# Keep real addresses out of this file: the repository is public.
+edge:
+  enabled: false
+  image: caddy:2.11.9-alpine
+  dnsLabel: ""          # becomes <dnsLabel>.<region>.cloudapp.azure.com; unique within the region
+  region: eastus2
+  allowedCidrs: []      # IPv4 ranges, /24 to /32
+  acmeCa: ""            # set to the issuer's staging URL while testing certificates
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
 # Set on every service (a service's own env wins on a clash).
 commonEnv:
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-gateway:4318"   # OTLP http/protobuf to the collector

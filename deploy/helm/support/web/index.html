@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telecom Support</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <strong>Telecom Support</strong>
+  <span id="who" class="small muted"></span>
+</header>
+<main>
+  <section id="login-page">
+    <form class="card narrow" id="login" autocomplete="off">
+      <h1>Verify it's you</h1>
+      <p class="muted small">We check these details before showing any account information.</p>
+      <label for="by">Identify me by</label>
+      <select id="by">
+        <option value="phone">Phone number</option>
+        <option value="full_name">Full name</option>
+      </select>
+      <label for="ident" id="ident-label">Phone number</label>
+      <input id="ident" maxlength="200" required>
+      <label for="dob">Date of birth</label>
+      <input id="dob" type="date" required>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <div class="actions"><button id="login-button">Continue to chat</button></div>
+    </form>
+  </section>
+
+  <section id="chat-page" hidden>
+    <div class="card">
+      <div id="log" aria-live="polite"></div>
+      <form id="send">
+        <input id="text" maxlength="2000" placeholder="Type your message" aria-label="Message" autocomplete="off">
+        <button id="send-button">Send</button>
+      </form>
+      <div class="foot small muted">
+        <span id="count">0 / 2000</span>
+        <span class="end">
+          <label for="outcome">When you leave:</label>
+          <select id="outcome">
+            <option value="resolved">My issue was resolved</option>
+            <option value="abandoned">It was not resolved</option>
+            <option value="escalated">I was passed to a person</option>
+          </select>
+          <button type="button" class="ghost" id="end">End chat</button>
+        </span>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

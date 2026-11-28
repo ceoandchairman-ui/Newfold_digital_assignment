@@ -47,6 +47,10 @@ spec:
             {{- range $k, $v := $.Values.endpoints }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
+            {{- if and $.Values.edge.enabled (eq $name "fat-backend") }}
+            # One proxy of ours sits in front (the edge gateway), so rate limits see the visitor.
+            - { name: TRUSTED_PROXY_HOPS, value: "1" }
+            {{- end }}
             # Part of the search release (releases.py): must match the publisher's value.
             - { name: EMBEDDING_DIM, value: {{ $.Values.embeddingDim | quote }} }
             # Semantic-convention resource attributes (service.version / deployment.environment.name).
