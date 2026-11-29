@@ -133,6 +133,9 @@ def load_world(world: Any) -> None:
                     "plan_name": plan["name"],
                     "monthly_price": Decimal(f"{plan['price_per_month']:.2f}"),
                     "contract_end_date": line.get("contract_end_date"),
+                    "roaming_enabled": line.get("roaming_enabled", False),
+                    "data_refueling_mb": round(line.get("data_refueling_gb", 0) * 1000),
+                    "refuel_price_per_gb": f"{plan['data_refueling_price_per_gb']:.2f}",
                 }
             )
         world.lines[cid] = rows
@@ -195,7 +198,39 @@ class EvalEnv(Env):
 
             return call
 
+        base_summary, base_bills = tools["get_account_summary"], tools["get_bills"]
+
+        async def get_account_summary(customer_id: str):
+            plans = [
+                {
+                    "name": p["name"],
+                    "monthly_price": f"{p['price_per_month']:.2f}",
+                    "data_limit_mb": None
+                    if p["data_limit_gb"] >= 999
+                    else round(p["data_limit_gb"] * 1000),
+                }
+                for p in DB["plans"]
+            ]
+            status = CUSTOMERS[customer_id]["account_status"].upper().replace(" ", "_")
+            result = await base_summary(customer_id)
+            return {**result, "account_status": status, "available_plans": plans}
+
+        async def get_bills(customer_id: str):
+            result = await base_bills(customer_id)
+            items = {
+                b["bill_id"]: [
+                    {"description": i["description"], "amount": f"{i['amount']:.2f}"}
+                    for i in b.get("line_items", [])
+                ]
+                for b in DB["bills"]
+            }
+            for bill in result["bills"]:
+                bill["line_items"] = items.get(bill["id"], [])
+            return result
+
         tools.update(
+            get_account_summary=get_account_summary,
+            get_bills=get_bills,
             get_devices=get_devices,
             get_contract=get_contract,
             get_case_history=get_case_history,

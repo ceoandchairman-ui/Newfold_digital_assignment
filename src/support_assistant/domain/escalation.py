@@ -49,6 +49,14 @@ _WANTS_MONEY_BACK = re.compile(
 )
 
 
+# No tool resumes a line, so a request to do it goes to a person. A "how do I" question does not.
+_WANTS_LINE_RESUMED = re.compile(
+    r"\b(?:can you|could you|will you|please|so (?:that )?you can|i want you to|i need you to)\b"
+    r"[^.?!]{0,40}?\b(?:unsuspend|reactivate|resume my (?:line|service)|lift (?:the |my )?suspension)\b",
+    re.IGNORECASE,
+)
+
+
 def requested_handover(text: str) -> EscalationReason | None:
     """Why this message must go to a person, decided by code and not by a model, or None.
     Refunds and credits are outside the tasks the policy lets the assistant do."""
@@ -56,6 +64,8 @@ def requested_handover(text: str) -> EscalationReason | None:
         return EscalationReason.CUSTOMER_REQUEST
     if _WANTS_MONEY_BACK.search(text):
         return EscalationReason.OUT_OF_SCOPE
+    if _WANTS_LINE_RESUMED.search(text):
+        return EscalationReason.SUSPENSION_NOT_LIFTABLE
     return None
 
 

@@ -32,7 +32,14 @@ def build_database_server(
         try:
             async with pool.connection() as conn:
                 lines = await repo.list_lines(conn, customer_id)
-            return {"ok": True, "lines": [plain(r) for r in lines]}
+                status = await repo.get_account_status(conn, customer_id)
+                plans = await repo.list_plans(conn)
+            return {
+                "ok": True,
+                "lines": [plain(r) for r in lines],
+                "account_status": status,
+                "available_plans": [plain(r) for r in plans],
+            }
         except Exception as exc:  # noqa: BLE001
             return safe(exc)
 
@@ -42,7 +49,15 @@ def build_database_server(
         try:
             async with pool.connection() as conn:
                 bills = await repo.list_bills(conn, customer_id)
-            return {"ok": True, "bills": [plain(r) for r in bills]}
+                items = await repo.list_bill_line_items(conn, customer_id)
+            by_bill: dict[str, list[dict[str, Any]]] = {}
+            for item in items:
+                row = plain(item)
+                by_bill.setdefault(row.pop("bill_id"), []).append(row)
+            return {
+                "ok": True,
+                "bills": [{**plain(r), "line_items": by_bill.get(r["id"], [])} for r in bills],
+            }
         except Exception as exc:  # noqa: BLE001
             return safe(exc)
 

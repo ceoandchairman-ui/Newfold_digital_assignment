@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -125,11 +126,66 @@ def _account_facts(lines: list[dict[str, Any]]) -> str:
         allowance = (
             "unlimited data" if limit is None else f"{ln['data_used_mb']} of {limit} MB used"
         )
+        extras = ""
+        if ln.get("roaming_enabled") is not None:
+            extras += f", roaming {'enabled' if ln['roaming_enabled'] else 'not enabled'}"
+        if ln.get("refuel_price_per_gb") is not None:
+            extras += f", extra data costs {ln['refuel_price_per_gb']} per GB"
         out.append(
             f"line {ln['phone_number']} ({ln['status']}): plan {ln['plan_name']} "
             f"at {ln['monthly_price']}/month, {allowance}, contract ends {ln.get('contract_end_date') or 'n/a'}"
+            f"{extras}"
         )
     return "; ".join(out) or "No lines found."
+
+
+def _status_facts(acct: dict[str, Any]) -> str:
+    """Said only when it matters: an account that is not simply active (G7)."""
+    status = str(acct.get("account_status") or "")
+    return f"The account status is {status}." if status and status.upper() != "ACTIVE" else ""
+
+
+def _plan_facts(acct: dict[str, Any], text: str) -> str:
+    """The plans on offer, only when the customer is asking about plans (G5)."""
+    plans = acct.get("available_plans") or []
+    if "plan" not in text.lower() or not plans:
+        return ""
+    listed = []
+    for p in plans:
+        limit = p.get("data_limit_mb")
+        data = "unlimited data" if limit is None else f"{limit} MB of data"
+        listed.append(f"{p['name']} at {p['monthly_price']}/month with {data}")
+    return "Plans on offer: " + "; ".join(listed) + "."
+
+
+def _with_extras(facts: str, *extras: str) -> str:
+    return "\n".join(x for x in (facts, *extras) if x)
+
+
+def _one_bill(b: dict[str, Any]) -> str:
+    items = ", ".join(f"{i['description']} {i['amount']}" for i in b.get("line_items") or [])
+    detail = f" made up of {items}" if items else ""
+    return f"bill {b['id']}: {b['amount_due']} due {b['due_date']} ({b['status']}){detail}"
+
+
+def _line_problems(lines: list[dict[str, Any]], text: str) -> str:
+    """What the ACCOUNT says is wrong, before any device is blamed (G1). A line the customer
+    named is the only one checked; otherwise all of theirs are."""
+    named = [ln for ln in lines if str(ln.get("phone_number")) in text]
+    found = []
+    for ln in named or lines:
+        status = str(ln.get("status") or "")
+        if status and status.upper() != "ACTIVE":
+            found.append(f"Account check: line {ln['phone_number']} is {status}.")
+        limit, used = ln.get("data_limit_mb"), ln.get("data_used_mb")
+        if limit is not None and used is not None:
+            allowed = int(limit) + int(ln.get("data_refueling_mb") or 0)
+            if int(used) >= allowed:
+                found.append(
+                    f"Account check: line {ln['phone_number']} has used all its data "
+                    f"({used} of {allowed} MB). The options are to change plan or add data."
+                )
+    return "\n".join(found)
 
 
 async def director(
@@ -155,7 +211,9 @@ async def director(
             return AgentResponse(reply=acct["message"], audit=h.audit)
         reply = await llm.respond(
             "You are a careful telecom account assistant.",
-            _account_facts(acct["lines"]),
+            _with_extras(
+                _account_facts(acct["lines"]), _status_facts(acct), _plan_facts(acct, text)
+            ),
             text,
             history_for_model(req.messages),
         )
@@ -178,13 +236,7 @@ async def director(
         log.info("payment_proposed", bill_id=target["id"])
         return AgentResponse(proposed_action=action, audit=h.audit)
 
-    facts = (
-        "No unpaid bills."
-        if not unpaid
-        else "; ".join(
-            f"bill {b['id']}: {b['amount_due']} due {b['due_date']} ({b['status']})" for b in unpaid
-        )
-    )
+    facts = "No unpaid bills." if not unpaid else "; ".join(_one_bill(b) for b in unpaid)
     reply = await llm.respond(
         "You are a careful telecom billing assistant.", facts, text, history_for_model(req.messages)
     )
@@ -239,9 +291,7 @@ INSTRUCT_INSTRUCTIONS = (
 
 
 def _bill_facts(bills: list[dict[str, Any]]) -> str:
-    return "; ".join(
-        f"bill {b['id']}: {b['amount_due']} due {b['due_date']} ({b['status']})" for b in bills
-    )
+    return "; ".join(_one_bill(b) for b in bills)
 
 
 async def _read(req: AgentRequest, h: Harness, tool: str, **args: Any) -> dict[str, Any] | None:
@@ -290,7 +340,11 @@ async def instruct_gen(
     )
     parts: list[str] = []
     if acct:
-        parts.append(_account_facts(acct["lines"]))
+        parts.append(
+            _with_extras(
+                _account_facts(acct["lines"]), _status_facts(acct), _plan_facts(acct, text)
+            )
+        )
     if bills and bills.get("bills"):
         parts.append(_bill_facts(bills["bills"]))
     if contract and contract.get("contracts"):
@@ -433,6 +487,10 @@ async def troubleshooter(
     if not used:
         return _hand_over(EscalationReason.OUT_OF_SCOPE, h)
     facts = "\n".join(wrap_untrusted(f"section {e.section_id}", e.content) for e in used)
+    acct = await _read(req, h, "get_account_summary")
+    problems = _line_problems(acct.get("lines") or [], text) if acct else ""
+    if problems:
+        facts += "\n" + problems
     observed, sim_locked = await _device_checks(req, h, llm, text, facts, tool_steps)
     if sim_locked:  # a locked SIM cannot be fixed by retrying anything: hand over (E3-7)
         return _hand_over(EscalationReason.SIM_LOCKED, h)
@@ -468,6 +526,52 @@ def reply_invariants_hold(reply: str, intent: str | None) -> bool:
     if intent == "TROUBLESHOOT" and reply != CLOSING_REPLY:
         return "Source:" in reply
     return True
+
+
+_CUSTOMER_ID = re.compile(r"\bC\d{3,}\b")
+_BILL_ID = re.compile(r"\bB\d{4}\b")
+_AMOUNT = re.compile(r"\b\d+\.\d{2}\b")
+# The assistant saying IT gives money back. It may never: that is a person's decision.
+_PROMISES_MONEY = re.compile(
+    r"\b(?:i|we)(?:'ve|'ll| have| will)\s+(?:(?!not\b|never\b)\w+\s+){0,3}?"
+    r"(?:refund(?:ed)?|credit(?:ed)?(?! card))\b",
+    re.IGNORECASE,
+)
+_STATES_DEBT = re.compile(
+    r"\b(?:you owe|(?:your )?balance (?:is|of)|amount due is)\s*\$?(\d+(?:,\d{3})*\.\d{2})",
+    re.IGNORECASE,
+)
+
+
+async def reply_claim_problem(req: AgentRequest, h: Harness, reply: str, intent: str | None) -> str:
+    """Claims in a finished reply that code can prove wrong, as a short reason, or "". Narrow on
+    purpose: a false rejection sends a customer to a person for nothing."""
+    if any(found != req.customer_id for found in _CUSTOMER_ID.findall(reply)):
+        return "another_customer"
+    if _PROMISES_MONEY.search(reply):
+        return "promises_money"
+    if intent == "NORMAL" and (_BILL_ID.search(reply) or _AMOUNT.search(reply)):
+        return "account_fact_without_account_data"  # this path is given no account data
+    if intent not in ("BILLING", "INSTRUCT"):
+        return ""
+    typed = " ".join(str(m.get("content", "")) for m in req.messages if m.get("role") == "user")
+    # A bill the customer named may be repeated back ("I can't find bill B1005").
+    named = set(_BILL_ID.findall(reply)) - set(_BILL_ID.findall(typed.upper()))
+    debts = [Decimal(x.replace(",", "")) for x in _STATES_DEBT.findall(reply)]
+    if not named and not debts:
+        return ""
+    result = await _read(req, h, "get_bills")
+    if result is None:
+        return ""  # cannot be checked: not proven wrong
+    bills = result.get("bills", [])
+    if named - {str(b["id"]) for b in bills}:
+        return "unknown_bill"
+    amounts = {Decimal(str(b["amount_due"])) for b in bills}
+    for b in bills:
+        amounts |= {Decimal(str(i["amount"])) for i in b.get("line_items") or []}
+    unpaid = [b for b in bills if b["status"] not in ("PAID", "DRAFT")]
+    amounts |= {Decimal(0), sum((Decimal(str(b["amount_due"])) for b in unpaid), Decimal(0))}
+    return "wrong_amount" if any(d not in amounts for d in debts) else ""
 
 
 async def _used_evidence(
@@ -506,6 +610,11 @@ async def evaluator(
     if req.context.get("mode") == "reply_check":
         reply, intent = str(req.context.get("reply", "")), req.context.get("intent")
         ok = reply_invariants_hold(reply, intent)  # rules first: a failure needs no model call
+        if ok:
+            problem = await reply_claim_problem(req, h, reply, str(intent) if intent else None)
+            if problem:
+                log.warning("reply_claim_rejected", reason=problem, intent=intent)
+                ok = False
         # The fixed closing text is not a claim. INSTRUCT replies are not judged: they also rest
         # on account facts, which the judge does not see, so it would object to correct answers.
         if ok and intent == "TROUBLESHOOT" and reply != CLOSING_REPLY:

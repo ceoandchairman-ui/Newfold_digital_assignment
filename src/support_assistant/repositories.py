@@ -44,7 +44,8 @@ async def list_lines(conn: Conn, customer_id: str) -> list[Row]:
     cur = await conn.execute(
         """
         SELECT l.id, l.phone_number, l.status, l.data_used_mb, l.contract_end_date,
-               p.name AS plan_name, p.monthly_price, p.data_limit_mb
+               l.roaming_enabled, l.data_refueling_mb,
+               p.name AS plan_name, p.monthly_price, p.data_limit_mb, p.refuel_price_per_gb
           FROM lines l JOIN plans p ON p.id = l.plan_id
          WHERE l.customer_id = %s ORDER BY l.id
         """,
@@ -57,6 +58,34 @@ async def list_bills(conn: Conn, customer_id: str) -> list[Row]:
     cur = await conn.execute(
         "SELECT id, amount_due, due_date, status FROM bills WHERE customer_id = %s ORDER BY due_date",
         (customer_id,),
+    )
+    return await cur.fetchall()
+
+
+async def list_bill_line_items(conn: Conn, customer_id: str) -> list[Row]:
+    """The lines of this customer's bills only: the join is what scopes them."""
+    cur = await conn.execute(
+        """
+        SELECT i.bill_id, i.description, i.amount
+          FROM bill_line_items i JOIN bills b ON b.id = i.bill_id
+         WHERE b.customer_id = %s ORDER BY i.id
+        """,
+        (customer_id,),
+    )
+    return await cur.fetchall()
+
+
+async def get_account_status(conn: Conn, customer_id: str) -> str | None:
+    cur = await conn.execute("SELECT account_status FROM customers WHERE id = %s", (customer_id,))
+    row = await cur.fetchone()
+    return row["account_status"] if row else None
+
+
+async def list_plans(conn: Conn) -> list[Row]:
+    """The plans on offer. Public information: it belongs to no customer."""
+    cur = await conn.execute(
+        "SELECT name, monthly_price, data_limit_mb, refuel_price_per_gb"
+        " FROM plans ORDER BY monthly_price, name"
     )
     return await cur.fetchall()
 

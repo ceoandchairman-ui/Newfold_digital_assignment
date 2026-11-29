@@ -13,7 +13,9 @@ CHUNK = ("4", "Guide > APN", "Reset the APN settings.")
 
 class Registry:
     def __init__(self, devices=("D1",), diagnostics=None, fail=()):
-        self.calls: list[tuple[str, dict]] = []
+        self.calls: list[tuple[str, dict]] = []  # device tools: what these tests restrict
+        self.account_reads: list[dict] = []  # the read-only account check that comes first
+        self.lines: list[dict] = []
         self.devices, self.fail = list(devices), set(fail)
         self.diagnostics = diagnostics or {"sim_locked": False, "apn": "default"}
 
@@ -21,6 +23,9 @@ class Registry:
         return True
 
     async def call(self, tool, args):
+        if tool == "get_account_summary":
+            self.account_reads.append(dict(args))
+            return {"ok": True, "lines": self.lines}
         self.calls.append((tool, dict(args)))
         if tool in self.fail:
             return {"ok": False, "message": "down"}
@@ -70,6 +75,15 @@ async def test_it_checks_the_device_first_then_answers_with_what_it_found():
         "customer_id": "C1",
     }  # the harness adds the customer
     assert "run_diagnostics on D1" in llm.answers[0] and "Source:" in res.reply
+
+
+async def test_the_account_is_checked_for_this_customer_and_a_suspended_line_is_reported():
+    reg = Registry()
+    reg.lines = [{"phone_number": "555-1", "status": "SUSPENDED"}]
+    llm = ScriptedLLM({"tool": None})
+    await _run(llm, reg)
+    assert reg.account_reads == [{"customer_id": "C1"}]
+    assert "line 555-1 is SUSPENDED" in llm.answers[0]
 
 
 async def test_a_fix_with_a_toggle_needs_an_explicit_on_or_off():
