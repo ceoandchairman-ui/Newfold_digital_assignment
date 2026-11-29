@@ -88,6 +88,24 @@ class MafLLM:
         return str(result.text)
 
 
+def provider_fields(exc: BaseException) -> dict[str, str]:
+    """The model provider's HTTP status and error code, found anywhere in the exception chain.
+    Never the error message, which can quote the prompt."""
+    seen: BaseException | None = exc
+    for _ in range(6):
+        if seen is None:
+            break
+        status = getattr(seen, "status_code", None)
+        if status:
+            code = getattr(seen, "code", None)
+            return {
+                "provider.status": str(status),
+                **({"provider.code": str(code)} if code else {}),
+            }
+        seen = seen.__cause__ or seen.__context__
+    return {}
+
+
 class ResilientLLM:
     """A model call with a deadline and a fallback, so one slow or throttled deployment degrades the
     answer instead of failing the turn.
@@ -116,12 +134,22 @@ class ResilientLLM:
             )
         except Exception as exc:  # noqa: BLE001 - includes TimeoutError and provider errors
             if self._fallback is None:
+                self._log_failure(exc)
                 raise
             LLM_FALLBACKS.add(1, {"role": self._name, "reason": type(exc).__name__})
-            log.warning("llm_fallback", role=self._name, **error_fields(exc))
-        return await asyncio.wait_for(
-            self._fallback.respond(instructions, facts, user_message, history), self._timeout
-        )
+            log.warning(
+                "llm_fallback", role=self._name, **error_fields(exc), **provider_fields(exc)
+            )
+        try:
+            return await asyncio.wait_for(
+                self._fallback.respond(instructions, facts, user_message, history), self._timeout
+            )
+        except Exception as exc:
+            self._log_failure(exc)
+            raise
+
+    def _log_failure(self, exc: BaseException) -> None:
+        log.error("llm_failed", role=self._name, **error_fields(exc), **provider_fields(exc))
 
 
 def build_role_llm(settings: Settings, role: Role) -> LLM:

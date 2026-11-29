@@ -159,8 +159,10 @@ class EvalEnv(Env):
         self.events: list[dict[str, Any]] = []  # for the hard-rule checker
         devices = [LINES[x]["device_id"] for x in CUSTOMERS[cid]["line_ids"]]
         fault = FAULT_STATE.get(conversation["family"].removeprefix("troubleshoot_"), {})
+        # A caller may instead say exactly which device is in which state.
+        states = conversation.get("device_states", {d: fault for d in devices})
         sim = DeviceSimulation(
-            InMemoryDeviceStore({(cid, d): DeviceState(**fault) for d in devices})
+            InMemoryDeviceStore({(cid, d): DeviceState(**s) for d, s in states.items()})
         )
         tools = make_tools(self.world, self.gateway)
 

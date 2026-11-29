@@ -72,10 +72,12 @@ class Settings(BaseSettings):
     # real embedder (evaluation.py): the right value differs from model to model.
     retrieval_min_similarity: float | None = Field(None, ge=-1.0, le=1.0)
     azure_openai_endpoint: str | None = None
-    # PLACEHOLDER, NOT VERIFIED: GPT-5.x needs a newer version than 2024-10-21. Two settings because
+    # The agents (Agent Framework) call the Responses API on the /openai/v1/ path, which takes
+    # "preview" (the library's own default), not a dated version. The rewrite value below is
+    # still an UNVERIFIED PLACEHOLDER. Two settings because
     # the agents (Agent Framework, Responses API) and the query rewrite (LangChain, Chat Completions)
     # are different clients, and one may need a different version than the other.
-    azure_openai_api_version: str = "2025-04-01-preview"  # the agents
+    azure_openai_api_version: str = "preview"  # the agents
     azure_openai_chat_api_version: str = "2025-04-01-preview"  # the query rewrite
     # Shared small tier for easy turns (D19). Empty disables tiering: the agent's own model is used.
     # --- Model roles (models.py): one deployment per job, each with its own reasoning effort. ---

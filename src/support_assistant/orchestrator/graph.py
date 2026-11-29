@@ -46,6 +46,7 @@ from support_assistant.contracts import AgentRequest
 from support_assistant.domain.escalation import (
     ESCALATION_MESSAGE,
     EscalationReason,
+    requested_handover,
     troubleshoot_loop_exceeded,
 )
 from support_assistant.errors import (
@@ -239,7 +240,16 @@ def build_graph(
         return hint if hint in ("NORMAL", "INSTRUCT", "BILLING", "TROUBLESHOOT") else "NORMAL"
 
     async def route(state: SessionState) -> dict[str, Any]:
-        """The support_agent's router (E4-3): one validated decision. No wording, no tools."""
+        """The support_agent's router (E4-3): one validated decision. No wording, no tools.
+
+        A clear request for a person, a refund or a credit is handed over first, with no model."""
+        latest: dict[str, Any] = next(
+            (m for m in reversed(state.get("messages", [])) if m.get("role") == "user"), {}
+        )
+        reason = requested_handover(str(latest.get("content", "")))
+        if reason is not None:
+            log.warning("handover_to_human", agent="orchestrator", reason=reason.value)
+            return {"intent": "NORMAL", **_escalate(reason)}
         try:
             res = await client.run("director", _req(state, mode="route"))
             intent = res.route or _fallback_intent(state)
@@ -441,6 +451,8 @@ def build_graph(
 
     def after_route(state: SessionState) -> str:
         """Dynamic routing on the customer's intent (E4-3). TROUBLESHOOT leaves this subgraph."""
+        if state.get("escalated"):
+            return "done"
         return {
             "NORMAL": "normal_resp_gen",
             "BILLING": "billing_gen",

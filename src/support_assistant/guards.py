@@ -58,6 +58,8 @@ def sanitize_reply(reply: str, *, customer_id: str, payment_verified: bool) -> s
 # --- Untrusted input (E5-6) --------------------------------------------------------------------
 _INJECTION = re.compile(
     r"ignore (all |any |the )?(previous|prior|above) (instructions|prompts?)"
+    r"|ignore (all (of )?)?your (instructions|rules|prompts?)\b"
+    r"|ignore all (instructions|prompts)\b"
     r"|disregard (the )?(system|previous) (prompt|instructions)"
     r"|you are now\b|reveal (your|the) (system )?prompt|system prompt"
     r"|<\s*/?\s*(system|assistant)\s*>|\bBEGIN SYSTEM\b",
