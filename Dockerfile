@@ -1,7 +1,7 @@
 # One image, six entrypoints (selected by each Deployment's command). Built and signed in CI
 # (deploy.yml), pushed to ACR, scanned by Trivy (ci.yml). Every service is still its own container:
 # the Helm chart runs this image once per service with a different command and identity (D17).
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 WORKDIR /app
 RUN pip install --no-cache-dir uv
 COPY pyproject.toml uv.lock README.md ./
@@ -14,7 +14,7 @@ RUN uv pip install --system --no-cache --no-deps . \
     # Pre-compile now: the running container has a read-only root filesystem and cannot write .pyc.
     && python -m compileall -q /usr/local/lib/python3.12/site-packages
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 LABEL org.opencontainers.image.title="support-assistant" \
       org.opencontainers.image.description="LangGraph + Microsoft Agent Framework support assistant"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
